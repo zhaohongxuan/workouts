@@ -19,6 +19,7 @@ rich
 lxml==4.9.4
 eviltransform
 stravaweblib
+requests
 tenacity
 numpy
 tzlocal

@@ -98,52 +98,47 @@ jobs:
           python run_page/strava_sync_recent.py ${{ secrets.STRAVA_CLIENT_ID }} ${{ secrets.STRAVA_CLIENT_SECRET }} ${{ secrets.STRAVA_CLIENT_REFRESH_TOKEN }}
         # If you only want to sync `type running` add args --only-run, default script is to sync all data (rides and runs).
 
-      # Strava web sync: uses the strava_remember_token JWT (web endpoints) instead of the
+      # Strava web sync: uses the _strava4_session cookie (web endpoints) instead of the
       # OAuth2 API, for when the API application is inactive. --days controls lookback.
       #
-      # The strava_remember_token expires after ~30 days and cannot be auto-refreshed
-      # (Strava login now uses an email one-time-code behind reCAPTCHA). This step fails
-      # loudly when the token is expired so the run surfaces the problem, and prints a
-      # warning when it is close to expiring. To renew: log in to strava.com, copy the
-      # 'strava_remember_token' cookie, then run scripts/refresh_strava_jwt.sh locally.
-      - name: Check Strava web token expiry
+      # Strava retired the old strava_remember_token JWT in late 2026; the web session is
+      # now authenticated with the Rails session cookie `_strava4_session`. Its expiry is
+      # server-side and unknown, so we verify by making a real request. On failure we send
+      # a Feishu alert so the owner can log in and refresh the cookie.
+      - name: Check Strava web session
         if: env.RUN_TYPE == 'strava_web'
         env:
-          STRAVA_JWT: ${{ secrets.STRAVA_JWT }}
+          STRAVA_SESSION: ${{ secrets.STRAVA_SESSION }}
         run: |
-          python scripts/strava_jwt_check.py "$STRAVA_JWT"
+          python scripts/strava_session_check.py "$STRAVA_SESSION"
 
-      # Send a Feishu (Lark) bot message when the token is within 7 days of
-      # expiring (or already expired), so the owner can refresh it before sync
-      # breaks. The webhook URL is stored in the FEISHU_WEBHOOK secret.
-      - name: Notify on Strava token expiry
+      - name: Run sync Strava web script
+        id: strava_web_sync
         if: env.RUN_TYPE == 'strava_web'
+        continue-on-error: true
         env:
-          STRAVA_JWT: ${{ secrets.STRAVA_JWT }}
+          STRAVA_SESSION: ${{ secrets.STRAVA_SESSION }}
+        run: |
+          python run_page/strava_web_sync.py "$STRAVA_SESSION" --days "${{ vars.STRAVA_WEB_DAYS || '7' }}"
+
+      # Send a Feishu (Lark) bot alert when the web sync failed (almost always
+      # because the _strava4_session cookie has expired). The webhook URL is
+      # stored in the FEISHU_WEBHOOK secret.
+      - name: Notify on Strava web sync failure
+        if: env.RUN_TYPE == 'strava_web' && steps.strava_web_sync.outcome == 'failure'
+        env:
           FEISHU_WEBHOOK: ${{ secrets.FEISHU_WEBHOOK }}
         run: |
-          DAYS_LEFT="$(python scripts/strava_jwt_check.py --days-left "$STRAVA_JWT")"
-          echo "strava_remember_token days left: $DAYS_LEFT"
           if [ -z "$FEISHU_WEBHOOK" ]; then
             echo "FEISHU_WEBHOOK secret not set; skipping notification."
             exit 0
           fi
-          # Bash cannot compare floats directly; use awk.
-          SHOULD_NOTIFY="$(awk -v d="$DAYS_LEFT" 'BEGIN { print (d <= 7) ? "yes" : "no" }')"
-          if [ "$SHOULD_NOTIFY" = "yes" ]; then
-            MSG="Strava token 即将过期（剩余 ${DAYS_LEFT} 天），请登录 strava.com 复制新的 strava_remember_token 并运行 scripts/refresh_strava_jwt.sh 更新。"
-            curl -sS -X POST "$FEISHU_WEBHOOK" \
-              -H 'Content-Type: application/json' \
-              -d "{\"msg_type\":\"text\",\"content\":{\"text\":\"$MSG\"}}"
-            echo "Feishu notification sent."
-          else
-            echo "Token still valid; no notification needed."
-          fi
-
-      - name: Run sync Strava web script
-        if: env.RUN_TYPE == 'strava_web'
-        run: |
-          python run_page/strava_web_sync.py "${{ secrets.STRAVA_JWT }}" --days "${{ vars.STRAVA_WEB_DAYS || '7' }}"
+          MSG="Strava 同步失败，可能是 _strava4_session 已过期。请登录 strava.com 复制新的 _strava4_session cookie，并运行 scripts/refresh_strava_session.sh 更新。"
+          curl -sS -X POST "$FEISHU_WEBHOOK" \
+            -H 'Content-Type: application/json' \
+            -d "{\"msg_type\":\"text\",\"content\":{\"text\":\"$MSG\"}}"
+          echo "Feishu notification sent."
+          exit 1
 
       - name: Run sync Codoon script
         if: env.RUN_TYPE == 'codoon'

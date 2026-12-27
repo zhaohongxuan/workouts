@@ -1,22 +1,25 @@
-"""Strava web-sync: pull activities via Strava's web endpoints (JWT session).
+"""Strava web-sync: pull activities via Strava's web endpoints (session cookie).
 
 Why this exists:
     The Strava API application (OAuth2) can be in an "inactive" state, causing
     every REST API request to return 403. The web endpoints (training_activities
-    list + per-activity streams) still work with a logged-in session (the
-    strava_remember_token JWT), so this script syncs data through those instead.
+    list + per-activity streams) still work with a logged-in session cookie, so
+    this script syncs data through those instead.
 
-Endpoints used (both verified working with a JWT session cookie):
+    Strava no longer uses the old `strava_remember_token` JWT. As of late 2026,
+    the web session is authenticated with the Rails session cookie
+    `_strava4_session`. Copy that cookie value from the browser after logging in.
+
+Endpoints used (verified working with just the `_strava4_session` cookie):
     GET /athlete/training_activities?page=N   -> paginated activity list
     GET /activities/{id}/streams              -> per-activity streams (latlng, heartrate, ...)
 
 Usage:
-    python run_page/strava_web_sync.py <jwt> [--days 60] [--only-run]
-    # jwt = value of the strava_remember_token cookie (from the browser)
+    python run_page/strava_web_sync.py <session> [--days 60] [--only-run]
+    # session = value of the _strava4_session cookie (from the browser)
 """
 
 import argparse
-import base64
 import datetime
 import json
 import os
@@ -24,9 +27,10 @@ import sys
 import time
 import uuid
 
+import requests
+
 from config import JSON_FILE, SQL_FILE, start_point, run_map
 from generator.db import init_db, update_or_create_activity
-from stravaweblib import WebClient
 
 # Nominatim reverse-geocoding (used by update_or_create_activity for
 # location_country) can hang indefinitely on a slow network. Give it a global
@@ -45,62 +49,24 @@ TRAINING_ACTIVITIES_URL = (
 )
 STREAMS_URL = "https://www.strava.com/activities/{aid}/streams"
 
-# Keep the list-call header set that the web client needs to return JSON models.
+USER_AGENT = (
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36"
+)
+
+# Headers the list endpoint needs to return JSON models.
 LIST_HEADERS = {
     "accept": "text/javascript, application/javascript, application/ecmascript, application/x-ecmascript",
     "x-requested-with": "XMLHttpRequest",
+    "user-agent": USER_AGENT,
 }
 
-
-def jwt_expiry(jwt):
-    """Return (expires_at_unix, days_left) for a strava_remember_token JWT.
-
-    Returns (None, None) if the token cannot be decoded.
-    """
-    try:
-        payload = jwt.split(".")[1]
-        payload += "=" * (-len(payload) % 4)
-        data = json.loads(base64.urlsafe_b64decode(payload))
-        exp = data.get("exp")
-        if not exp:
-            return None, None
-        days_left = (exp - time.time()) / 86400.0
-        return exp, days_left
-    except Exception:
-        return None, None
-
-
-def _check_jwt(jwt, warn_days=7):
-    """Pre-flight check of the strava_remember_token.
-
-    Raises SystemExit with a clear message when the token is already expired,
-    and prints a warning when it will expire soon.
-    """
-    exp, days_left = jwt_expiry(jwt)
-    if exp is None:
-        print(
-            "WARNING: could not decode strava_remember_token JWT; "
-            "cannot determine expiry. Assuming it is still valid."
-        )
-        return
-    if days_left is not None and days_left <= 0:
-        print(
-            "\nERROR: strava_remember_token has EXPIRED "
-            f"({datetime.datetime.fromtimestamp(exp).isoformat()}).\n"
-            "Strava web login uses an email one-time-code and cannot be "
-            "refreshed automatically.\n"
-            "To fix:\n"
-            "  1. Log in to strava.com in your browser.\n"
-            "  2. Copy the value of the 'strava_remember_token' cookie.\n"
-            "  3. Update the STRAVA_JWT secret (see scripts/refresh_strava_jwt.sh).\n"
-        )
-        sys.exit(2)
-    if days_left is not None and days_left <= warn_days:
-        print(
-            f"WARNING: strava_remember_token expires in {days_left:.1f} day(s) "
-            f"({datetime.datetime.fromtimestamp(exp).isoformat()}). "
-            "Consider refreshing it soon."
-        )
+# Headers the per-activity streams endpoint requires.
+STREAM_HEADERS = {
+    "accept": "*/*",
+    "x-requested-with": "XMLHttpRequest",
+    "user-agent": USER_AGENT,
+}
 
 
 def _polyline_encode(latlng_list):
@@ -120,6 +86,22 @@ def _polyline_encode(latlng_list):
             out += chr(val + 63)
         prev_lat, prev_lng = lat5, lng5
     return out
+
+
+class StravaWebSession:
+    """A minimal requests.Session authenticated with the _strava4_session cookie."""
+
+    def __init__(self, session_cookie):
+        self._session = requests.Session()
+        self._session.cookies.set(
+            "_strava4_session", session_cookie, domain=".strava.com"
+        )
+        self._session.headers.update(
+            {
+                "user-agent": USER_AGENT,
+                "x-requested-with": "XMLHttpRequest",
+            }
+        )
 
 
 class WebActivity:
@@ -187,28 +169,40 @@ def _fetch_json(client, url, **extra_headers):
     return resp.json()
 
 
-# Headers the per-activity streams endpoint requires (403 without the CSRF token).
-STREAM_HEADERS = {
-    "x-requested-with": "XMLHttpRequest",
-    "user-agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36",
-}
-
-
 def _fetch_streams(client, aid):
-    csrf = client.csrf  # dict like {'authenticity_token': '...'}
     headers = dict(STREAM_HEADERS)
     headers["referer"] = f"https://www.strava.com/activities/{aid}"
-    # x-csrf-token is the value of the authenticity_token param
-    if csrf:
-        headers["x-csrf-token"] = list(csrf.values())[0]
     resp = client._session.get(STREAMS_URL.format(aid=aid), headers=headers)
     resp.raise_for_status()
     return resp.json()
 
 
-def run_strava_web_sync(jwt, days=7, only_run=False):
-    _check_jwt(jwt)
-    client = WebClient(jwt=jwt)
+def _verify_login(client):
+    """Check that the session cookie is valid by hitting the list endpoint once.
+
+    Returns the parsed JSON of page 1, or raises on failure.
+    """
+    sid = str(uuid.uuid4())
+    resp = client._session.get(
+        TRAINING_ACTIVITIES_URL.format(sid=sid, page=1),
+        headers=LIST_HEADERS,
+        allow_redirects=False,
+    )
+    if resp.status_code in (301, 302):
+        raise RuntimeError(
+            "Strava web session is invalid (redirected to login). "
+            "Log in to strava.com and copy a fresh _strava4_session cookie."
+        )
+    if resp.status_code != 200:
+        raise RuntimeError(
+            f"Strava web session check failed (HTTP {resp.status_code})."
+        )
+    return resp.json()
+
+
+def run_strava_web_sync(session_cookie, days=7, only_run=False):
+    client = StravaWebSession(session_cookie)
+    _verify_login(client)
     print("Web login ok")
 
     session = init_db(SQL_FILE)
@@ -268,9 +262,11 @@ def _finalize(session, count):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(
-        description="Sync Strava activities via web endpoints (JWT session)."
+        description="Sync Strava activities via web endpoints (session cookie)."
     )
-    parser.add_argument("jwt", help="Strava strava_remember_token JWT cookie value")
+    parser.add_argument(
+        "session", help="Strava _strava4_session cookie value (from the browser)"
+    )
     parser.add_argument(
         "--days", type=int, default=7, help="number of days to look back (default: 7)"
     )
@@ -281,4 +277,4 @@ if __name__ == "__main__":
         help="only sync Run activities",
     )
     options = parser.parse_args()
-    run_strava_web_sync(options.jwt, days=options.days, only_run=options.only_run)
+    run_strava_web_sync(options.session, days=options.days, only_run=options.only_run)
