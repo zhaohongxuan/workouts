@@ -46,13 +46,21 @@ export default function App() {
     return filtered.filter(a => extractProvince(a.location_country) === selectedProvince)
   }, [filtered, selectedProvince])
 
-  // Year options follow the province selection so the log's year set stays consistent.
-  const provinceYears = useMemo(() => getAvailableYears(provinceFiltered), [provinceFiltered])
+  // Year options follow the type + province selection so the log's year set stays
+  // consistent. They must ignore the year filter itself: deriving them from
+  // `filtered` would leave only the selected year and make other years unreachable.
+  const yearAgnostic = useFilteredActivities(activities, typeFilters, null)
+  const provinceYears = useMemo(() => {
+    const list = selectedProvince
+      ? yearAgnostic.filter(a => extractProvince(a.location_country) === selectedProvince)
+      : yearAgnostic
+    return getAvailableYears(list)
+  }, [yearAgnostic, selectedProvince])
 
   return (
     <LocaleProvider>
       <GitHubAuthProvider>
-        <div className="min-h-screen bg-[var(--color-bg)]" data-filter={filter}>
+        <div className="min-h-screen bg-[var(--color-bg)] pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0" data-filter={filter}>
       <Header
         typeFilters={typeFilters}
         setTypeFilters={setTypeFilters}
