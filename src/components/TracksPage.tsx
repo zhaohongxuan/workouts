@@ -6,10 +6,10 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Activity } from '../types'
 import { getAvailableYears, formatDistance, parseMovingTime, formatPace } from '../hooks/useActivities'
 import { useLocale } from '../hooks/useLocale'
+import { MAPBOX_TOKEN } from '../mapbox'
 import { BrandingBar } from './BrandingBar'
 import { HighlightActivities } from './HighlightActivities'
 
-const MAPBOX_TOKEN = 'pk.eyJ1IjoiYmVuLTI5IiwiYSI6ImNrZ3Q4Ym9mMDBqMGYyeXFvODV2dWl6YzQifQ.gSKoWF-fMjhzU67TuDezJQ'
 
 type SportType = 'Run' | 'Ride' | 'Hike' | 'Swim'
 
@@ -18,6 +18,7 @@ interface TracksPageProps {
   filter: string
   onBack: () => void
   onSelectActivity?: (a: Activity | null) => void
+  onShare?: (a: Activity) => void
 }
 
 function renderTrackSVG(summaryPolyline: string, size = 80): string {
@@ -144,7 +145,7 @@ function getColor(a: Activity): string {
   return '#a855f7'
 }
 
-export function TracksPage({ activities, filter, onBack, onSelectActivity }: TracksPageProps) {
+export function TracksPage({ activities, filter, onBack, onSelectActivity, onShare }: TracksPageProps) {
   const { locale } = useLocale()
   const allYears = getAvailableYears(activities)
   const [selectedYear, setSelectedYear] = useState<number | null>(null)
@@ -227,10 +228,10 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-6">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
       {/* Top bar: back + title */}
       <div className="flex items-center gap-4 mb-5">
-        <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors shrink-0">
+        <button onClick={onBack} className="hidden lg:flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors shrink-0">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
@@ -255,7 +256,7 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
             <p className="text-[10px] text-[var(--color-muted)] uppercase tracking-wider mb-3">
               {selectedYear ?? (locale === 'zh' ? '全部' : 'Total')}
             </p>
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
               <div>
                 <p className="text-[10px] text-[var(--color-muted)] uppercase tracking-wider">{locale === 'zh' ? '活动' : 'Activities'}</p>
                 <p className="text-2xl font-bold font-mono text-[var(--color-accent)]">{base.length}</p>
@@ -322,6 +323,17 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
                   </div>
                 )}
               </div>
+              {onShare && selectedActivity.summary_polyline && (
+                <button
+                  onClick={() => onShare(selectedActivity)}
+                  className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-[var(--color-accent)]"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  {locale === 'zh' ? '3D 分享' : '3D Share'}
+                </button>
+              )}
             </div>
           )}
 
@@ -344,7 +356,7 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
             }
           `}</style>
           {/* Year pills + sport filter */}
-          <div className="flex items-center gap-1.5 mb-4 pb-3 border-b border-[var(--color-border)]">
+          <div className="flex flex-wrap items-center gap-1.5 gap-y-2 mb-4 pb-3 border-b border-[var(--color-border)]">
             {totalYearPages > 1 && (
               <button onClick={() => setYearPage(p => Math.max(0, p - 1))} disabled={yearPage === 0}
                 className="text-[var(--color-muted)] hover:text-[var(--color-text)] disabled:opacity-30 transition-colors px-1 text-base leading-none">
@@ -368,7 +380,7 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
               </button>
             )}
             {/* Export — right side (sport type is controlled by the top-level filter) */}
-            <div className="flex items-center gap-1.5 ml-auto">
+            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
               <button
                 onClick={async () => {
                   if (!captureRef.current || exporting) return

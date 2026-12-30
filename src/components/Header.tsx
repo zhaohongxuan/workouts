@@ -1,11 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
-import { LogOut, Footprints, Bike, Mountain, Waves, LayoutGrid, Dumbbell, Filter } from 'lucide-react'
+import { LogOut, Footprints, Bike, Mountain, Waves, LayoutGrid, Dumbbell, Filter, House, Route, Medal } from 'lucide-react'
 import type { SportFilter, Activity } from '../types'
 import { WORKOUT_TYPES } from '../types'
 import { useLocale } from '../hooks/useLocale'
 import { useGitHubAuthContext } from '../hooks/useGitHubAuthContext'
 
-type Page = 'home' | 'tracks' | 'marathon'
+type Page = 'home' | 'tracks' | 'marathon' | 'share'
 
 interface HeaderProps {
   typeFilters: SportFilter[]
@@ -83,7 +83,7 @@ function GitHubAuthDropdown() {
       </button>
 
       {(open || showPATInput) && !user && (
-        <div className="absolute right-0 top-10 w-72 rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] shadow-lg p-4 z-50 space-y-3">
+        <div className="absolute right-0 top-10 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-[var(--color-border)] bg-[var(--color-card)] shadow-lg p-4 z-50 space-y-3">
           <p className="text-xs font-semibold text-[var(--color-text)]">
             {locale === 'zh' ? 'GitHub Personal Access Token' : 'GitHub Personal Access Token'}
           </p>
@@ -227,21 +227,23 @@ export function Header({ typeFilters, setTypeFilters, dark, toggleTheme, activit
     return existingTypes.has(tab.value)
   })
 
-  const navItems: { label: string; page: Page }[] = [
-    { label: t('tracks'), page: 'tracks' },
-    { label: 'Memory', page: 'marathon' },
+  const navItems: { label: string; page: Page; Icon: typeof House }[] = [
+    { label: t('tracks'), page: 'tracks', Icon: Route },
+    { label: 'Memory', page: 'marathon', Icon: Medal },
   ]
+  const mobileNavItems = [{ label: t('home'), page: 'home' as Page, Icon: House }, ...navItems]
 
   return (
+    <>
     <header className="sticky top-0 z-50 border-b border-[var(--color-border)] bg-[var(--color-bg)]/70 backdrop-blur-md">
-      <div className="max-w-[1400px] mx-auto px-6 py-4 flex items-center justify-between">
+      <div className="max-w-[1400px] mx-auto px-4 sm:px-6 py-3 lg:py-4 flex items-center justify-between">
         {/* Logo — click to go home */}
         <button
           onClick={() => onNavigate('home')}
-          className="flex items-center gap-2 cursor-pointer transition-opacity hover:opacity-80"
+          className="flex items-center gap-2 shrink-0 cursor-pointer transition-opacity hover:opacity-80"
           aria-label={t('home')}
         >
-          <span className="text-xl font-bold text-[var(--color-text)]">
+          <span className="text-lg sm:text-xl font-bold text-[var(--color-text)]">
             WORKOUT<span className="text-[var(--color-run)]">.</span>LOG
           </span>
         </button>
@@ -250,13 +252,13 @@ export function Header({ typeFilters, setTypeFilters, dark, toggleTheme, activit
         <div className="flex-1" />
 
         {/* Right nav */}
-        <div className="flex items-center gap-4">
-          {/* Page nav */}
+        <div className="flex items-center gap-1 sm:gap-4">
+          {/* Page nav (desktop; mobile uses the bottom tab bar) */}
           {navItems.map((item) => (
             <span
               key={item.label}
               onClick={() => onNavigate(item.page)}
-              className={`text-sm cursor-pointer transition-colors ${
+              className={`hidden lg:inline text-sm cursor-pointer transition-colors ${
                 item.page === page
                   ? 'text-[var(--color-accent)] font-medium'
                   : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
@@ -302,5 +304,24 @@ export function Header({ typeFilters, setTypeFilters, dark, toggleTheme, activit
         </div>
       </div>
     </header>
+
+    {/* Page nav (mobile bottom tab bar) */}
+    <nav className="lg:hidden fixed bottom-0 inset-x-0 z-50 border-t border-[var(--color-border)] bg-[var(--color-bg)]/85 backdrop-blur-md pb-[env(safe-area-inset-bottom)]">
+      <div className="grid grid-cols-3">
+        {mobileNavItems.map(({ label, page: p, Icon }) => (
+          <button
+            key={p}
+            onClick={() => { onNavigate(p); window.scrollTo({ top: 0 }) }}
+            className={`flex flex-col items-center justify-center gap-0.5 py-2 text-[11px] transition-colors ${
+              p === page ? 'text-[var(--color-accent)] font-medium' : 'text-[var(--color-muted)]'
+            }`}
+          >
+            <Icon className="w-5 h-5" />
+            {label}
+          </button>
+        ))}
+      </div>
+    </nav>
+    </>
   )
 }

@@ -22,6 +22,7 @@ Usage:
 import argparse
 import datetime
 import json
+import math
 import os
 import sys
 import time
@@ -29,7 +30,7 @@ import uuid
 
 import requests
 
-from config import JSON_FILE, SQL_FILE, start_point, run_map
+from config import JSON_FILE, SQL_FILE, TRACK_SPEEDS_FILE, start_point, run_map
 from generator.db import init_db, update_or_create_activity
 
 # Nominatim reverse-geocoding (used by update_or_create_activity for
@@ -88,6 +89,73 @@ def _polyline_encode(latlng_list):
     return out
 
 
+SPEED_WINDOW = 9  # samples (1 Hz) averaged per point
+SPEED_LEVELS = 16  # quantisation steps per point, stored as one hex digit
+
+
+def _haversine_m(lat1, lon1, lat2, lon2):
+    r = 6371000.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    a = (
+        math.sin((p2 - p1) / 2) ** 2
+        + math.cos(p1) * math.cos(p2) * math.sin(math.radians(lon2 - lon1) / 2) ** 2
+    )
+    return 2 * r * math.asin(math.sqrt(a))
+
+
+def _speed_series(streams, latlng):
+    """Compact per-point speed aligned with latlng, for the 3D share view.
+
+    Returns a JSON string {"lo": m/s, "hi": m/s, "s": hex digits}, where each
+    digit is a level from 0 (slowest, lo) to 15 (fastest, hi), or None when the
+    streams carry no usable speed or time data.
+    """
+    n = len(latlng)
+    if n < 40:
+        return None
+    speeds = streams.get("velocity_smooth")
+    if not (isinstance(speeds, list) and len(speeds) == n):
+        times = streams.get("time")
+        if not (isinstance(times, list) and len(times) == n):
+            return None
+        speeds = [0.0] * n
+        for i in range(1, n):
+            dt = times[i] - times[i - 1]
+            if dt and dt > 0:
+                speeds[i] = (
+                    _haversine_m(
+                        latlng[i - 1][0], latlng[i - 1][1], latlng[i][0], latlng[i][1]
+                    )
+                    / dt
+                )
+            else:
+                speeds[i] = speeds[i - 1]
+    values = [float(v) if v is not None else 0.0 for v in speeds]
+    if max(values) <= 0:
+        return None
+
+    half = SPEED_WINDOW // 2
+    smoothed = []
+    for i in range(n):
+        lo = max(0, i - half)
+        hi = min(n, i + half + 1)
+        smoothed.append(sum(values[lo:hi]) / (hi - lo))
+
+    ordered = sorted(smoothed)
+    lo = ordered[int(n * 0.05)]
+    hi = ordered[min(n - 1, int(n * 0.95))]
+    if hi - lo < 0.1:
+        hi = lo + 0.1
+    digits = "0123456789abcdef"
+    top = SPEED_LEVELS - 1
+    levels = "".join(
+        digits[min(top, max(0, round((v - lo) / (hi - lo) * top)))] for v in smoothed
+    )
+    return json.dumps(
+        {"lo": round(lo, 2), "hi": round(hi, 2), "s": levels}, separators=(",", ":")
+    )
+
+
 class StravaWebSession:
     """A minimal requests.Session authenticated with the _strava4_session cookie."""
 
@@ -140,6 +208,7 @@ class WebActivity:
         self.average_heartrate = None
         self.summary_polyline = ""
         self.start_latlng = None
+        self.speed_series = None
         if streams:
             hr = streams.get("heartrate")
             if hr:
@@ -150,6 +219,7 @@ class WebActivity:
             if latlng:
                 self.summary_polyline = _polyline_encode(latlng)
                 self.start_latlng = start_point(latlng[0][0], latlng[0][1])
+                self.speed_series = _speed_series(streams, latlng)
 
         # map attribute used by update_or_create_activity
         self.map = run_map(self.summary_polyline)
@@ -262,6 +332,8 @@ def _finalize(session, count):
     activities_list = gen.loadForMapping()
     with open(JSON_FILE, "w") as f:
         json.dump(activities_list, f, indent=0)
+    with open(TRACK_SPEEDS_FILE, "w") as f:
+        json.dump(gen.loadTrackSpeeds(), f, separators=(",", ":"))
     print(f"\nDone: {count} activities synced.")
     return count
 

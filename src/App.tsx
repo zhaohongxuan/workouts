@@ -15,12 +15,13 @@ import { ProfileCard } from './components/ProfileCard'
 import { PersonalBest } from './components/PersonalBest'
 import { TracksPage } from './components/TracksPage'
 import { MarathonPage } from './components/MarathonPage'
+import { SharePage } from './components/SharePage'
 import { ChinaMap } from './components/ChinaMap'
 import rawActivities from './static/activities.json'
 
 const activities = rawActivities as Activity[]
 
-type Page = 'home' | 'tracks' | 'marathon'
+type Page = 'home' | 'tracks' | 'marathon' | 'share'
 
 export default function App() {
   const { dark, toggle } = useTheme()
@@ -30,6 +31,15 @@ export default function App() {
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null)
   const [page, setPage] = useState<Page>('home')
+  const [shareActivity, setShareActivity] = useState<Activity | null>(null)
+  const [shareFrom, setShareFrom] = useState<Page>('home')
+
+  // Share opens from a track, not from the nav; Back returns to where it was opened.
+  const openShare = (a: Activity) => {
+    setShareActivity(a)
+    setShareFrom(page)
+    setPage('share')
+  }
 
   // Effective single-value filter for legacy consumers (accent color, goal copy,
   // units). Only when exactly one concrete type is selected; otherwise 'all'.
@@ -46,13 +56,21 @@ export default function App() {
     return filtered.filter(a => extractProvince(a.location_country) === selectedProvince)
   }, [filtered, selectedProvince])
 
-  // Year options follow the province selection so the log's year set stays consistent.
-  const provinceYears = useMemo(() => getAvailableYears(provinceFiltered), [provinceFiltered])
+  // Year options follow the type + province selection so the log's year set stays
+  // consistent. They must ignore the year filter itself: deriving them from
+  // `filtered` would leave only the selected year and make other years unreachable.
+  const yearAgnostic = useFilteredActivities(activities, typeFilters, null)
+  const provinceYears = useMemo(() => {
+    const list = selectedProvince
+      ? yearAgnostic.filter(a => extractProvince(a.location_country) === selectedProvince)
+      : yearAgnostic
+    return getAvailableYears(list)
+  }, [yearAgnostic, selectedProvince])
 
   return (
     <LocaleProvider>
       <GitHubAuthProvider>
-        <div className="min-h-screen bg-[var(--color-bg)]" data-filter={filter}>
+        <div className="min-h-screen bg-[var(--color-bg)] pb-[calc(3.5rem+env(safe-area-inset-bottom))] lg:pb-0" data-filter={filter}>
       <Header
         typeFilters={typeFilters}
         setTypeFilters={setTypeFilters}
@@ -68,6 +86,7 @@ export default function App() {
           activities={filtered}
           filter={filter}
           onSelectActivity={setSelectedActivity}
+          onShare={openShare}
           onBack={() => setPage('home')}
         />
       ) : page === 'marathon' ? (
@@ -77,11 +96,17 @@ export default function App() {
           onSelectActivity={setSelectedActivity}
           onBack={() => setPage('home')}
         />
+      ) : page === 'share' ? (
+        <SharePage
+          activities={filtered}
+          activity={shareActivity}
+          onBack={() => setPage(shareFrom)}
+        />
       ) : (
-      <main className="max-w-[1400px] mx-auto px-6 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px] gap-6 items-start">
+      <main className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px] gap-4 sm:gap-6 items-start">
           {/* Left column */}
-          <div className="space-y-6 min-w-0 overflow-hidden">
+          <div className="space-y-4 sm:space-y-6 min-w-0 overflow-hidden">
             <StatsCards activities={filtered} allActivities={activities} year={year} filter={filter} onSelectActivity={setSelectedActivity} />
             <ContributionHeatmap activities={filtered} year={heatmapYear} filter={filter} onSelectActivity={setSelectedActivity} />
             <ActivityLog
@@ -98,7 +123,7 @@ export default function App() {
           </div>
 
           {/* Right column */}
-          <div className="flex flex-col gap-6 min-w-0 overflow-hidden">
+          <div className="flex flex-col gap-4 sm:gap-6 min-w-0 overflow-hidden">
             <ProfileCard activities={activities} filter={filter} />
             <CalendarWidget
               activities={filtered}
@@ -109,6 +134,7 @@ export default function App() {
               selectedActivity={selectedActivity}
               dark={dark}
               onClearSelection={() => setSelectedActivity(null)}
+              onShare={openShare}
             />
             <PersonalBest activities={activities} onSelectActivity={setSelectedActivity} />
             <ChinaMap
@@ -125,8 +151,8 @@ export default function App() {
       </main>
       )}
 
-      <footer className="text-center py-6 text-sm text-[var(--color-muted)] border-t border-[var(--color-border)]">
-          <div className="flex items-center justify-center gap-3">
+      <footer className="text-center py-6 px-4 text-sm text-[var(--color-muted)] border-t border-[var(--color-border)]">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <span>&copy; {new Date().getFullYear()} Workout Dashboard.</span>
             <a
               href="https://github.com/zhaohongxuan/workouts"

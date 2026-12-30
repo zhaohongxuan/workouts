@@ -18,6 +18,8 @@ FOLDER_DICT = {
 }
 SQL_FILE = os.path.join(parent, "run_page", "data.db")
 JSON_FILE = os.path.join(parent, "src", "static", "activities.json")
+# Per-point speed series keyed by run_id, loaded on demand by the 3D share view.
+TRACK_SPEEDS_FILE = os.path.join(parent, "src", "static", "track-speeds.json")
 SYNCED_FILE = os.path.join(parent, "imported.json")
 SYNCED_ACTIVITY_FILE = os.path.join(parent, "synced_activity.json")
 NAME_MAPPING_FILE = os.path.join(FIT_FOLDER, "name_mapping.json")

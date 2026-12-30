@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [3.3.0] - 2026-12-31
+
+### Added
+- **3D track share image** — open it from a track (tracks wall card or home map); the route is drawn on Mapbox terrain with satellite, outdoor or dark base maps
+  - North-up by default with an along-track option, plus a terrain exaggeration slider
+  - Exports a 1080px-wide PNG (3:4, 9:16, 1:1) with title, date, stats and attribution; the preview offers copy, system share and download
+  - Optional pace colouring (slow → fast) with a legend; needs per-point speed, which the Strava web sync now stores in `src/static/track-speeds.json`
+
+### Changed
+- **Mobile layout** — page navigation moved to a bottom tab bar; goal cards pair up, the activity log hides secondary columns, the heatmap shows fewer year pills, and filter rows wrap on phones
+- Activity log year pills collapse to the latest three years on phones behind a More/Less toggle
+- Mapbox token moved to `src/mapbox.ts`
+
+### Fixed
+- Selecting a year in the activity log no longer hides the other years
+
 ## [3.2.0] - 2026-11-21
 
 ### Added

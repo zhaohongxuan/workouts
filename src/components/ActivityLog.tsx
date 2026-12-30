@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import * as polyline from '@mapbox/polyline'
-import { Calendar, Rows3, Tag, Route, Clock, Gauge, Heart } from 'lucide-react'
+import { Calendar, Rows3, Tag, Route, Clock, Gauge, Heart, ChevronDown } from 'lucide-react'
 import type { Activity, SportFilter } from '../types'
 import { WORKOUT_TYPES } from '../types'
 import { formatDuration, formatPace } from '../hooks/useActivities'
@@ -19,6 +19,8 @@ interface ActivityLogProps {
 }
 
 const PAGE_SIZE = 16
+// Phones show only the latest few year pills; the rest fold behind a toggle.
+const MOBILE_VISIBLE_YEARS = 3
 
 type DistanceFilter = 'all' | '10' | '20' | '40'
 
@@ -155,6 +157,11 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
 
   const gymTypes = WORKOUT_TYPES.filter(t => activities.some(a => a.type === t))
 
+  const [yearsExpanded, setYearsExpanded] = useState(false)
+  const collapsedYears = years.slice(0, MOBILE_VISIBLE_YEARS)
+  // Keep the active year visible even when it sits outside the collapsed set.
+  const foldedSelectedYear = year !== null && !collapsedYears.includes(year) ? year : null
+
   const logTitle = filter === 'Run'  ? (locale === 'zh' ? '跑步记录' : 'Run Log')
     : filter === 'Ride' ? (locale === 'zh' ? '骑行记录' : 'Ride Log')
     : filter === 'Hike' ? (locale === 'zh' ? '徒步记录' : 'Hike Log')
@@ -163,11 +170,11 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
     : t('activityLog')
 
   return (
-    <div className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl p-6">
+    <div className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl p-4 sm:p-6">
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center justify-between gap-2 mb-4">
         <h2 className="text-lg font-bold">{logTitle}</h2>
-        <span className="text-sm text-[var(--color-muted)]">
+        <span className="text-xs sm:text-sm text-[var(--color-muted)] text-right">
           {t('showing')} {page * PAGE_SIZE + 1}-{Math.min((page + 1) * PAGE_SIZE, sorted.length)} {t('of')} {sorted.length}
         </span>
       </div>
@@ -193,21 +200,40 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
         </div>
       )}
 
-      {/* Year tabs */}
+      {/* Year tabs — on phones only the latest few show; the rest fold behind a toggle */}
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <button
           onClick={() => setYear(null)}
-          className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${year === null ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+          className={`inline-flex px-3 py-1 rounded-full text-xs font-medium transition-all ${year === null ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
         >
           All
         </button>
-        {years.map((y) => (
+        {years.map((y, i) => (
           <button key={y} onClick={() => { setYear(y); setPage(0) }}
-            className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${year === y ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
+            className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${
+              i >= MOBILE_VISIBLE_YEARS && !yearsExpanded ? 'hidden sm:inline-flex' : 'inline-flex'
+            } ${year === y ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
           >
             {y}
           </button>
         ))}
+        {foldedSelectedYear !== null && !yearsExpanded && (
+          <button onClick={() => { setYear(foldedSelectedYear); setPage(0) }}
+            className="sm:hidden inline-flex px-3 py-1 rounded-full text-xs font-medium transition-all bg-[var(--color-accent)] text-white"
+          >
+            {foldedSelectedYear}
+          </button>
+        )}
+        {years.length > MOBILE_VISIBLE_YEARS && (
+          <button
+            onClick={() => setYearsExpanded((v) => !v)}
+            aria-expanded={yearsExpanded}
+            className="sm:hidden inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors"
+          >
+            {yearsExpanded ? (locale === 'zh' ? '收起' : 'Less') : (locale === 'zh' ? '更多' : 'More')}
+            <ChevronDown className={`w-3.5 h-3.5 transition-transform ${yearsExpanded ? 'rotate-180' : ''}`} />
+          </button>
+        )}
       </div>
 
       {/* Gym: type filter / Normal: distance filter */}
@@ -228,7 +254,7 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
           ))}
         </div>
       ) : (
-        <div className="flex items-center gap-2 mb-5">
+        <div className="flex items-center gap-2 mb-5 flex-wrap">
           {([['all', t('all')], ['10', '10km+'], ['20', '20km+'], ['40', '40km+']] as [DistanceFilter, string][]).map(([val, label]) => (
             <button key={val} onClick={() => { setDistFilter(val); setPage(0) }}
               className={`px-3 py-1 rounded-full text-xs font-medium transition-all ${distFilter === val ? 'bg-[var(--color-accent)] text-white' : 'bg-[var(--color-border)] text-[var(--color-muted)] hover:text-[var(--color-text)]'}`}
@@ -241,23 +267,23 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
 
       {/* Table */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
+        <table className="w-full text-xs sm:text-sm [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap [&_td]:pr-3 [&_th]:pr-3">
           <thead>
             <tr className="text-left text-[var(--color-muted)] border-b border-[var(--color-border)]">
               <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="date" />{t('date')}</span></th>
-              <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="type" />{t('type')}</span></th>
+              <th className="pb-3 font-medium hidden sm:table-cell"><span className="inline-flex items-center gap-1"><HeaderIcon kind="type" />{t('type')}</span></th>
               <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="name" />{t('name')}</span></th>
               {isGym ? (
                 <>
                   <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="duration" />{t('duration')}</span></th>
-                  <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="hr" />{t('hr')}</span></th>
+                  <th className="pb-3 font-medium hidden sm:table-cell"><span className="inline-flex items-center gap-1"><HeaderIcon kind="hr" />{t('hr')}</span></th>
                 </>
               ) : (
                 <>
                   <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="distance" />{t('distance')}</span></th>
-                  <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="duration" />{t('duration')}</span></th>
+                  <th className="pb-3 font-medium hidden sm:table-cell"><span className="inline-flex items-center gap-1"><HeaderIcon kind="duration" />{t('duration')}</span></th>
                   <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="pace" />{t('pace')}</span></th>
-                  <th className="pb-3 font-medium"><span className="inline-flex items-center gap-1"><HeaderIcon kind="hr" />{t('hr')}</span></th>
+                  <th className="pb-3 font-medium hidden sm:table-cell"><span className="inline-flex items-center gap-1"><HeaderIcon kind="hr" />{t('hr')}</span></th>
                 </>
               )}
             </tr>
@@ -275,7 +301,8 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
               >
                 <td className="py-3 text-[var(--color-muted)]">
                   <div className="flex items-center gap-2 whitespace-nowrap">
-                    <span className="tabular-nums">{a.start_date_local.slice(0, 16).replace('T', ' ')}</span>
+                    <span className="tabular-nums hidden sm:inline">{a.start_date_local.slice(0, 16).replace('T', ' ')}</span>
+                    <span className="tabular-nums sm:hidden">{a.start_date_local.slice(5, 10)}</span>
                     {/* Fixed-width slot so rows without a track keep the same alignment */}
                     <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center">
                       {(() => {
@@ -303,7 +330,7 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
                     </span>
                   </div>
                 </td>
-                <td className="py-3">
+                <td className="py-3 hidden sm:table-cell">
                   {isGym ? (
                     <span className="text-xs font-medium px-1.5 py-0.5 rounded-full" style={{ backgroundColor: typeColor(a.type) + '22', color: typeColor(a.type) }}>
                       {typeIcon(a.type)} {typeLabel(a.type, locale)}
@@ -312,11 +339,14 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
                     <span className="text-[var(--color-muted)]">{typeIcon(a.type)} {a.type}</span>
                   )}
                 </td>
-                <td className="py-3">{a.name || (a.type === 'Run' ? t('run') : t('ride'))}</td>
+                <td className="py-3 max-w-[9rem] sm:max-w-none truncate">
+                  <span className="sm:hidden mr-1">{typeIcon(a.type)}</span>
+                  {a.name || (a.type === 'Run' ? t('run') : t('ride'))}
+                </td>
                 {isGym ? (
                   <>
                     <td className="py-3 font-mono font-medium">{formatSecs(parseTimeSecs(a.moving_time))}</td>
-                    <td className="py-3 text-[var(--color-muted)]">{a.average_heartrate ? `${Math.round(a.average_heartrate)} bpm` : '--'}</td>
+                    <td className="py-3 text-[var(--color-muted)] hidden sm:table-cell">{a.average_heartrate ? `${Math.round(a.average_heartrate)} bpm` : '--'}</td>
                   </>
                 ) : (
                   <>
@@ -325,13 +355,13 @@ export function ActivityLog({ activities, years, year, setYear, selectedActivity
                         ? <>{(a.distance / 1000).toFixed(1)}<span className="text-[var(--color-muted)] ml-1 font-normal text-xs">km</span></>
                         : <span className="text-[var(--color-muted)]">--</span>}
                     </td>
-                    <td className="py-3 text-[var(--color-muted)]">{formatDuration(a.moving_time)}</td>
+                    <td className="py-3 text-[var(--color-muted)] hidden sm:table-cell">{formatDuration(a.moving_time)}</td>
                     <td className="py-3 text-[var(--color-muted)]">
                       {a.average_speed > 0
                         ? (a.type === 'Run' ? formatPace(a.average_speed) : `${(a.average_speed * 3.6).toFixed(1)} km/h`)
                         : '--'}
                     </td>
-                    <td className="py-3 text-[var(--color-muted)]">{a.average_heartrate ? Math.round(a.average_heartrate) : '--'}</td>
+                    <td className="py-3 text-[var(--color-muted)] hidden sm:table-cell">{a.average_heartrate ? Math.round(a.average_heartrate) : '--'}</td>
                   </>
                 )}
               </tr>
