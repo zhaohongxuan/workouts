@@ -227,10 +227,10 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
   }
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-6">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
       {/* Top bar: back + title */}
       <div className="flex items-center gap-4 mb-5">
-        <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors shrink-0">
+        <button onClick={onBack} className="hidden lg:flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors shrink-0">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>
@@ -255,7 +255,7 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
             <p className="text-[10px] text-[var(--color-muted)] uppercase tracking-wider mb-3">
               {selectedYear ?? (locale === 'zh' ? '全部' : 'Total')}
             </p>
-            <div className="space-y-3">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3">
               <div>
                 <p className="text-[10px] text-[var(--color-muted)] uppercase tracking-wider">{locale === 'zh' ? '活动' : 'Activities'}</p>
                 <p className="text-2xl font-bold font-mono text-[var(--color-accent)]">{base.length}</p>
@@ -344,7 +344,7 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
             }
           `}</style>
           {/* Year pills + sport filter */}
-          <div className="flex items-center gap-1.5 mb-4 pb-3 border-b border-[var(--color-border)]">
+          <div className="flex flex-wrap items-center gap-1.5 gap-y-2 mb-4 pb-3 border-b border-[var(--color-border)]">
             {totalYearPages > 1 && (
               <button onClick={() => setYearPage(p => Math.max(0, p - 1))} disabled={yearPage === 0}
                 className="text-[var(--color-muted)] hover:text-[var(--color-text)] disabled:opacity-30 transition-colors px-1 text-base leading-none">
@@ -368,7 +368,7 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
               </button>
             )}
             {/* Export — right side (sport type is controlled by the top-level filter) */}
-            <div className="flex items-center gap-1.5 ml-auto">
+            <div className="flex flex-wrap items-center gap-1.5 ml-auto">
               <button
                 onClick={async () => {
                   if (!captureRef.current || exporting) return

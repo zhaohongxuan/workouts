@@ -145,10 +145,10 @@ export function MarathonPage({ activities, dark, onBack, onSelectActivity }: Mar
   const presentTypes = THRESHOLDS.filter(t => (counts[t.type] ?? 0) > 0)
 
   return (
-    <div className="max-w-[1400px] mx-auto px-6 py-6">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
       {/* Top bar */}
       <div className="flex items-center gap-4 mb-5">
-        <button onClick={onBack} className="flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors shrink-0">
+        <button onClick={onBack} className="hidden lg:flex items-center gap-1.5 text-sm text-[var(--color-muted)] hover:text-[var(--color-text)] transition-colors shrink-0">
           <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
           </svg>

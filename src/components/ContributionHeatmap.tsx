@@ -7,6 +7,20 @@ import { useLocale } from '../hooks/useLocale'
 import { BrandingBar } from './BrandingBar'
 
 const MAX_VISIBLE_YEARS = 10
+const MOBILE_VISIBLE_YEARS = 4
+const mobileQuery = '(max-width: 639px)'
+
+function useMaxVisibleYears() {
+  const [max, setMax] = useState(() =>
+    typeof window !== 'undefined' && window.matchMedia(mobileQuery).matches ? MOBILE_VISIBLE_YEARS : MAX_VISIBLE_YEARS)
+  useEffect(() => {
+    const mq = window.matchMedia(mobileQuery)
+    const onChange = () => setMax(mq.matches ? MOBILE_VISIBLE_YEARS : MAX_VISIBLE_YEARS)
+    mq.addEventListener('change', onChange)
+    return () => mq.removeEventListener('change', onChange)
+  }, [])
+  return max
+}
 
 interface HeatmapProps {
   activities: Activity[]
@@ -91,9 +105,13 @@ function dominantDisplayType(acts: Activity[]): 'Run' | 'Ride' | 'Hike' | 'Swim'
 export function ContributionHeatmap({ activities, year: defaultYear, filter, onSelectActivity }: HeatmapProps) {
   const { t, locale } = useLocale()
   const allYears = getAvailableYears(activities)
+  const maxVisibleYears = useMaxVisibleYears()
   const [selectedYear, setSelectedYear] = useState<number | 'all'>(defaultYear)
   // yearWindowEnd: index into allYears of the last visible year (0-based, most-recent-first)
-  const [yearWindowEnd, setYearWindowEnd] = useState(Math.min(MAX_VISIBLE_YEARS - 1, allYears.length - 1))
+  const [yearWindowEnd, setYearWindowEnd] = useState(Math.min(maxVisibleYears - 1, allYears.length - 1))
+  useEffect(() => {
+    setYearWindowEnd(Math.min(maxVisibleYears - 1, allYears.length - 1))
+  }, [maxVisibleYears, allYears.length])
   const captureRef = useRef<HTMLDivElement>(null)
   // Day selector popup for days with multiple activities.
   // Position is viewport-fixed (from getBoundingClientRect) so it can overflow the card.
@@ -264,13 +282,13 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
   }
 
   // Visible year window
-  const yearWindowStart = Math.max(0, yearWindowEnd - MAX_VISIBLE_YEARS + 1)
+  const yearWindowStart = Math.max(0, yearWindowEnd - maxVisibleYears + 1)
   const visibleYears = allYears.slice(yearWindowStart, yearWindowEnd + 1)
   const canScrollLeft = yearWindowStart > 0
   const canScrollRight = yearWindowEnd < allYears.length - 1
 
   const shiftWindow = (dir: -1 | 1) => {
-    setYearWindowEnd(prev => Math.min(Math.max(prev + dir, MAX_VISIBLE_YEARS - 1), allYears.length - 1))
+    setYearWindowEnd(prev => Math.min(Math.max(prev + dir, maxVisibleYears - 1), allYears.length - 1))
   }
 
   const handleExport = async () => {
@@ -359,7 +377,7 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
   }, [yearData, selectedYear])
 
   return (
-    <div ref={captureRef} className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl p-5 overflow-x-auto">
+    <div ref={captureRef} className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl p-4 sm:p-5 overflow-x-auto">
       <style>{`
         @keyframes fadeSlideIn {
           from { opacity: 0; transform: translateY(8px); }
@@ -397,13 +415,13 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
       `}</style>
 
       {/* Header */}
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
         <h2 className="text-lg font-semibold">{heatmapTitle}</h2>
-        <div className="flex items-center gap-1.5">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           {/* ALL button */}
           <button
             onClick={() => handleSelectYear('all')}
-            className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
+            className={`px-2 sm:px-2.5 py-1 rounded text-xs font-medium transition-all ${
               selectedYear === 'all' ? 'bg-[var(--color-accent)] text-white' : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
             }`}
           >
@@ -426,7 +444,7 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
           {/* Visible year buttons */}
           {visibleYears.map((y) => (
             <button key={y} onClick={() => handleSelectYear(y)}
-              className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
+              className={`px-2 sm:px-2.5 py-1 rounded text-xs font-medium transition-all ${
                 selectedYear === y ? 'bg-[var(--color-accent)] text-white' : 'text-[var(--color-muted)] hover:text-[var(--color-text)]'
               }`}
             >{y}</button>
@@ -587,8 +605,8 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
       {selectedYear === 'all' ? (
         allStats && (
           <div className="mt-3 pt-3 border-t border-[var(--color-border)]">
-            <div className="flex items-center justify-end gap-2 text-xs text-[var(--color-muted)] flex-wrap">
-              <span className="text-xs text-[var(--color-muted)] mr-auto">{locale === 'zh' ? '全部年份汇总' : 'All-time total'}</span>
+            <div className="flex items-center justify-start sm:justify-end gap-2 text-xs text-[var(--color-muted)] flex-wrap">
+              <span className="text-xs text-[var(--color-muted)] sm:mr-auto">{locale === 'zh' ? '全部年份汇总' : 'All-time total'}</span>
               {Object.entries(allStats.typeStats)
                 .filter(([type, v]) => v.count > 0 && ['Run', 'Ride', 'Hike', 'Swim'].includes(type))
                 .sort(([a], [b]) => {
@@ -601,18 +619,18 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
                   </span>
                 ))}
             </div>
-            <div className="flex items-end justify-end gap-4 text-sm text-[var(--color-muted)] -mt-1">
-              <div className="mr-auto"><BrandingBar /></div>
-              <span className="font-mono flex items-center gap-1">
+            <div className="flex flex-wrap items-end justify-start sm:justify-end gap-x-3 sm:gap-x-4 gap-y-3 sm:gap-y-2 text-sm text-[var(--color-muted)] sm:-mt-1">
+              <div className="order-last sm:order-none basis-full sm:basis-auto sm:mr-auto"><BrandingBar /></div>
+              <span className="font-mono flex items-center gap-1 whitespace-nowrap">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
                 {allStats.count} {locale === 'zh' ? '次' : 'sessions'}
               </span>
-              <span className="font-mono flex items-center gap-1">
+              <span className="font-mono flex items-center gap-1 whitespace-nowrap">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
                 {(allStats.time / 3600).toFixed(0)}h
               </span>
               {!isGym && (
-                <span className="font-mono flex items-center gap-1">
+                <span className="font-mono flex items-center gap-1 whitespace-nowrap">
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
                   {formatDistance(allStats.distance)} km
                 </span>
@@ -623,7 +641,7 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
       ) : yearData[0] && (
         <div className="mt-3 pt-3 border-t border-[var(--color-border)]">
           {isAll && (
-            <div className="flex items-center justify-end gap-2 text-xs text-[var(--color-muted)] flex-wrap">
+            <div className="flex items-center justify-start sm:justify-end gap-2 text-xs text-[var(--color-muted)] flex-wrap">
               {Object.entries(yearData[0].stats.typeStats)
                 .filter(([type, v]) => v.count > 0 && ['Run', 'Ride', 'Hike', 'Swim'].includes(type))
                 .sort(([a], [b]) => {
@@ -637,24 +655,24 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
                 ))}
             </div>
           )}
-          <div className="flex items-end justify-end gap-4 text-sm text-[var(--color-muted)] -mt-1">
-            <div className="mr-auto"><BrandingBar /></div>
-            <span className="font-mono flex items-center gap-1">
+          <div className="flex flex-wrap items-end justify-start sm:justify-end gap-x-3 sm:gap-x-4 gap-y-3 sm:gap-y-2 text-sm text-[var(--color-muted)] sm:-mt-1">
+            <div className="order-last sm:order-none basis-full sm:basis-auto sm:mr-auto"><BrandingBar /></div>
+            <span className="font-mono flex items-center gap-1 whitespace-nowrap">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
               {yearData[0].stats.count} {locale === 'zh' ? '次' : 'sessions'}
             </span>
-            <span className="font-mono flex items-center gap-1">
+            <span className="font-mono flex items-center gap-1 whitespace-nowrap">
               <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
               {(yearData[0].stats.time / 3600).toFixed(0)}h
             </span>
             {!isGym && (
-              <span className="font-mono flex items-center gap-1">
+              <span className="font-mono flex items-center gap-1 whitespace-nowrap">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" /></svg>
                 {formatDistance(yearData[0].stats.distance)} km
               </span>
             )}
             {filter === 'Run' && yearData[0].stats.pace > 0 && (
-              <span className="font-mono flex items-center gap-1">
+              <span className="font-mono flex items-center gap-1 whitespace-nowrap">
                 <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" /></svg>
                 {formatPace(yearData[0].stats.pace)}
               </span>
@@ -822,4 +840,3 @@ export function ContributionHeatmap({ activities, year: defaultYear, filter, onS
     </div>
   )
 }
-

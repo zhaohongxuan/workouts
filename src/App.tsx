@@ -78,10 +78,10 @@ export default function App() {
           onBack={() => setPage('home')}
         />
       ) : (
-      <main className="max-w-[1400px] mx-auto px-6 py-6">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px] gap-6 items-start">
+      <main className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_360px] xl:grid-cols-[1fr_380px] gap-4 sm:gap-6 items-start">
           {/* Left column */}
-          <div className="space-y-6 min-w-0 overflow-hidden">
+          <div className="space-y-4 sm:space-y-6 min-w-0 overflow-hidden">
             <StatsCards activities={filtered} allActivities={activities} year={year} filter={filter} onSelectActivity={setSelectedActivity} />
             <ContributionHeatmap activities={filtered} year={heatmapYear} filter={filter} onSelectActivity={setSelectedActivity} />
             <ActivityLog
@@ -98,7 +98,7 @@ export default function App() {
           </div>
 
           {/* Right column */}
-          <div className="flex flex-col gap-6 min-w-0 overflow-hidden">
+          <div className="flex flex-col gap-4 sm:gap-6 min-w-0 overflow-hidden">
             <ProfileCard activities={activities} filter={filter} />
             <CalendarWidget
               activities={filtered}
@@ -125,8 +125,8 @@ export default function App() {
       </main>
       )}
 
-      <footer className="text-center py-6 text-sm text-[var(--color-muted)] border-t border-[var(--color-border)]">
-          <div className="flex items-center justify-center gap-3">
+      <footer className="text-center py-6 px-4 text-sm text-[var(--color-muted)] border-t border-[var(--color-border)]">
+          <div className="flex flex-wrap items-center justify-center gap-3">
             <span>&copy; {new Date().getFullYear()} Workout Dashboard.</span>
             <a
               href="https://github.com/zhaohongxuan/workouts"
