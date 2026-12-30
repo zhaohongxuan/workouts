@@ -70,6 +70,10 @@ def make_activities_file_only(
     activities_list = generator.loadForMapping()
     with open(json_file, "w") as f:
         json.dump(activities_list, f, indent=0)
+    from config import TRACK_SPEEDS_FILE
+
+    with open(TRACK_SPEEDS_FILE, "w") as f:
+        json.dump(generator.loadTrackSpeeds(), f, separators=(",", ":"))
 
 
 def make_strava_client(client_id, client_secret, refresh_token):

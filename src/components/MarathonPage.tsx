@@ -7,8 +7,8 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Activity } from '../types'
 import { parseMovingTime, formatPace } from '../hooks/useActivities'
 import { useLocale } from '../hooks/useLocale'
+import { MAPBOX_TOKEN } from '../mapbox'
 
-const MAPBOX_TOKEN = 'pk.eyJ1IjoiYmVuLTI5IiwiYSI6ImNrZ3Q4Ym9mMDBqMGYyeXFvODV2dWl6YzQifQ.gSKoWF-fMjhzU67TuDezJQ'
 
 interface MarathonPageProps {
   activities: Activity[]

@@ -15,12 +15,13 @@ import { ProfileCard } from './components/ProfileCard'
 import { PersonalBest } from './components/PersonalBest'
 import { TracksPage } from './components/TracksPage'
 import { MarathonPage } from './components/MarathonPage'
+import { SharePage } from './components/SharePage'
 import { ChinaMap } from './components/ChinaMap'
 import rawActivities from './static/activities.json'
 
 const activities = rawActivities as Activity[]
 
-type Page = 'home' | 'tracks' | 'marathon'
+type Page = 'home' | 'tracks' | 'marathon' | 'share'
 
 export default function App() {
   const { dark, toggle } = useTheme()
@@ -30,6 +31,15 @@ export default function App() {
   const [selectedActivity, setSelectedActivity] = useState<Activity | null>(null)
   const [selectedProvince, setSelectedProvince] = useState<string | null>(null)
   const [page, setPage] = useState<Page>('home')
+  const [shareActivity, setShareActivity] = useState<Activity | null>(null)
+  const [shareFrom, setShareFrom] = useState<Page>('home')
+
+  // Share opens from a track, not from the nav; Back returns to where it was opened.
+  const openShare = (a: Activity) => {
+    setShareActivity(a)
+    setShareFrom(page)
+    setPage('share')
+  }
 
   // Effective single-value filter for legacy consumers (accent color, goal copy,
   // units). Only when exactly one concrete type is selected; otherwise 'all'.
@@ -76,6 +86,7 @@ export default function App() {
           activities={filtered}
           filter={filter}
           onSelectActivity={setSelectedActivity}
+          onShare={openShare}
           onBack={() => setPage('home')}
         />
       ) : page === 'marathon' ? (
@@ -84,6 +95,12 @@ export default function App() {
           dark={dark}
           onSelectActivity={setSelectedActivity}
           onBack={() => setPage('home')}
+        />
+      ) : page === 'share' ? (
+        <SharePage
+          activities={filtered}
+          activity={shareActivity}
+          onBack={() => setPage(shareFrom)}
         />
       ) : (
       <main className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 sm:py-6">
@@ -117,6 +134,7 @@ export default function App() {
               selectedActivity={selectedActivity}
               dark={dark}
               onClearSelection={() => setSelectedActivity(null)}
+              onShare={openShare}
             />
             <PersonalBest activities={activities} onSelectActivity={setSelectedActivity} />
             <ChinaMap

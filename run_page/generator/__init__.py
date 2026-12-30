@@ -1,4 +1,5 @@
 import datetime
+import json
 import os
 import sys
 
@@ -254,6 +255,24 @@ class Generator:
             activity_list.append(activity.to_dict())
 
         return activity_list
+
+    def loadTrackSpeeds(self):
+        """Per-point speed series keyed by run_id, for the 3D share view."""
+        rows = (
+            self.session.query(Activity.run_id, Activity.speed_series)
+            .filter(Activity.type.in_(MAPPING_TYPE))
+            .filter(Activity.speed_series.isnot(None), Activity.speed_series != "")
+            .order_by(Activity.start_date_local)
+        )
+        out = {}
+        for run_id, series in rows:
+            try:
+                data = json.loads(series)
+            except (TypeError, ValueError):
+                continue
+            if isinstance(data, dict) and "s" in data:
+                out[str(run_id)] = data
+        return out
 
     def get_old_tracks_ids(self):
         try:

@@ -5,7 +5,7 @@ import { WORKOUT_TYPES } from '../types'
 import { useLocale } from '../hooks/useLocale'
 import { useGitHubAuthContext } from '../hooks/useGitHubAuthContext'
 
-type Page = 'home' | 'tracks' | 'marathon'
+type Page = 'home' | 'tracks' | 'marathon' | 'share'
 
 interface HeaderProps {
   typeFilters: SportFilter[]

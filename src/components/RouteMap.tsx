@@ -3,18 +3,17 @@ import mapboxgl from 'mapbox-gl'
 import 'mapbox-gl/dist/mapbox-gl.css'
 import * as polyline from '@mapbox/polyline'
 import type { Activity } from '../types'
-
-const MAPBOX_TOKEN =
-  'pk.eyJ1IjoiYmVuLTI5IiwiYSI6ImNrZ3Q4Ym9mMDBqMGYyeXFvODV2dWl6YzQifQ.gSKoWF-fMjhzU67TuDezJQ'
+import { MAPBOX_TOKEN } from '../mapbox'
 
 interface RouteMapProps {
   activities: Activity[]
   selectedActivity?: Activity | null
   dark?: boolean
   onClearSelection?: () => void
+  onShare?: (a: Activity) => void
 }
 
-export function RouteMap({ activities, selectedActivity, dark, onClearSelection }: RouteMapProps) {
+export function RouteMap({ activities, selectedActivity, dark, onClearSelection, onShare }: RouteMapProps) {
   const mapContainer = useRef<HTMLDivElement>(null)
   const map = useRef<mapboxgl.Map | null>(null)
 
@@ -174,15 +173,25 @@ export function RouteMap({ activities, selectedActivity, dark, onClearSelection 
   return (
     <div className="bg-[var(--color-card)] border border-[var(--color-border)] rounded-xl overflow-hidden h-[280px] relative">
       {selectedActivity && (
-        <button
-          onClick={onClearSelection}
-          className="absolute top-3 left-3 z-10 px-3 py-1.5 bg-[var(--color-card)] border border-[var(--color-border)] rounded-lg text-xs font-medium shadow-md hover:bg-[var(--color-bg)] transition-colors flex items-center gap-1"
-        >
-          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
-          </svg>
-          Overview
-        </button>
+        <div className="absolute top-3 left-3 z-10 flex items-center gap-2">
+          <button
+            onClick={onClearSelection}
+            className="px-3 py-1.5 bg-[var(--color-card)] border border-[var(--color-border)] rounded-lg text-xs font-medium shadow-md hover:bg-[var(--color-bg)] transition-colors flex items-center gap-1"
+          >
+            <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M10 19l-7-7m0 0l7-7m-7 7h18" />
+            </svg>
+            Overview
+          </button>
+          {onShare && selectedActivity.summary_polyline && (
+            <button
+              onClick={() => onShare(selectedActivity)}
+              className="px-3 py-1.5 bg-[var(--color-card)] border border-[var(--color-border)] rounded-lg text-xs font-medium shadow-md hover:bg-[var(--color-bg)] transition-colors flex items-center gap-1"
+            >
+              3D Share
+            </button>
+          )}
+        </div>
       )}
       <div ref={mapContainer} className="w-full h-full" />
     </div>

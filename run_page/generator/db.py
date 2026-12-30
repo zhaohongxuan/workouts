@@ -67,6 +67,8 @@ class Activity(Base):
     elevation_gain = Column(Float)
     streak = None
     source = Column(String)
+    # Compact per-point speed series (see strava_web_sync._speed_series).
+    speed_series = Column(String)
 
     def to_dict(self):
         out = {}
@@ -137,6 +139,7 @@ def update_or_create_activity(session, run_activity):
                     run_activity.map and run_activity.map.summary_polyline or ""
                 ),
                 source=source,
+                speed_series=getattr(run_activity, "speed_series", None),
             )
             session.add(activity)
             created = True
@@ -157,6 +160,10 @@ def update_or_create_activity(session, run_activity):
                 run_activity.map and run_activity.map.summary_polyline or ""
             )
             activity.source = source
+            # Other sync scripts have no speed series; keep the stored one.
+            series = getattr(run_activity, "speed_series", None)
+            if series:
+                activity.speed_series = series
     except Exception as e:
         print(f"something wrong with {run_activity.id}")
         print(str(e))

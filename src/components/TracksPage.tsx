@@ -6,10 +6,10 @@ import 'mapbox-gl/dist/mapbox-gl.css'
 import type { Activity } from '../types'
 import { getAvailableYears, formatDistance, parseMovingTime, formatPace } from '../hooks/useActivities'
 import { useLocale } from '../hooks/useLocale'
+import { MAPBOX_TOKEN } from '../mapbox'
 import { BrandingBar } from './BrandingBar'
 import { HighlightActivities } from './HighlightActivities'
 
-const MAPBOX_TOKEN = 'pk.eyJ1IjoiYmVuLTI5IiwiYSI6ImNrZ3Q4Ym9mMDBqMGYyeXFvODV2dWl6YzQifQ.gSKoWF-fMjhzU67TuDezJQ'
 
 type SportType = 'Run' | 'Ride' | 'Hike' | 'Swim'
 
@@ -18,6 +18,7 @@ interface TracksPageProps {
   filter: string
   onBack: () => void
   onSelectActivity?: (a: Activity | null) => void
+  onShare?: (a: Activity) => void
 }
 
 function renderTrackSVG(summaryPolyline: string, size = 80): string {
@@ -144,7 +145,7 @@ function getColor(a: Activity): string {
   return '#a855f7'
 }
 
-export function TracksPage({ activities, filter, onBack, onSelectActivity }: TracksPageProps) {
+export function TracksPage({ activities, filter, onBack, onSelectActivity, onShare }: TracksPageProps) {
   const { locale } = useLocale()
   const allYears = getAvailableYears(activities)
   const [selectedYear, setSelectedYear] = useState<number | null>(null)
@@ -322,6 +323,17 @@ export function TracksPage({ activities, filter, onBack, onSelectActivity }: Tra
                   </div>
                 )}
               </div>
+              {onShare && selectedActivity.summary_polyline && (
+                <button
+                  onClick={() => onShare(selectedActivity)}
+                  className="mt-3 w-full flex items-center justify-center gap-1.5 rounded-lg border border-[var(--color-border)] py-1.5 text-xs font-medium text-[var(--color-text)] transition-colors hover:border-[var(--color-accent)]"
+                >
+                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                  </svg>
+                  {locale === 'zh' ? '3D 分享' : '3D Share'}
+                </button>
+              )}
             </div>
           )}
 
