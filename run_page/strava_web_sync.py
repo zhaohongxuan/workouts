@@ -156,10 +156,16 @@ class WebActivity:
 
 
 def _fmt_local_date(ts):
-    """Unix timestamp -> 'YYYY-MM-DD HH:MM:SS' (local tz)."""
+    """Convert Strava's start_date_local_raw to 'YYYY-MM-DD HH:MM:SS'.
+
+    Strava's `start_date_local_raw` is a Unix timestamp that ALREADY encodes the
+    athlete's local wall-clock time (i.e. UTC epoch + the athlete's UTC offset).
+    So we must decode it with `utcfromtimestamp` (no additional timezone shift),
+    NOT `fromtimestamp` (which would apply the runner's local offset again).
+    """
     if not ts:
         return ""
-    dt = datetime.datetime.fromtimestamp(int(ts))
+    dt = datetime.datetime.utcfromtimestamp(int(ts))
     return dt.strftime("%Y-%m-%d %H:%M:%S")
 
 
